@@ -9,11 +9,14 @@ jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-22.04
+    container:
+      image: ghcr.io/kivy/buildozer:latest
+      options: --user root
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Prepare buildozer.spec
+      - name: Prepare buildozer.spec & Build APK
         run: |
           if [ ! -f main.py ]; then echo "main.py missing hai!"; exit 1; fi
           cat << 'EOF' > buildozer.spec
@@ -37,16 +40,10 @@ jobs:
           log_level = 2
           warn_on_root = 0
           EOF
-
-      - name: Build APK with Official Buildozer Action
-        uses: ArtemSBulgakov/buildozer-action@v1
-        id: buildozer
-        with:
-          buildozer_version: stable
-          command: buildozer android debug
+          yes | buildozer android debug
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: WiFiGuard-Android-APK
-          path: ${{ steps.buildozer.outputs.filename }}
+          path: bin/*.apk
