@@ -26,8 +26,9 @@ jobs:
         shell: pwsh
         run: |
           pip install scapy pyinstaller
-          if (-not (Test-Path "wifi_guard.py")) { Write-Error "wifi_guard.py file missing hai!"; exit 1 }
-          pyinstaller --onefile --windowed --uac-admin --name "WiFiGuard_${{ matrix.arch }}" wifi_guard.py
+          if (-not (Test-Path "wifi_guard.py")) { Write-Error "wifi_guard.py missing hai!"; exit 1 }
+          $extra = if (Test-Path "net_scanner.py") { @("--paths", ".", "--hidden-import=net_scanner") } else { @() }
+          pyinstaller --onefile --windowed --uac-admin @extra --name "WiFiGuard_${{ matrix.arch }}" wifi_guard.py
 
       - name: Upload Windows EXE (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
@@ -42,27 +43,34 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Setup Python 3.10
         uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
-      - name: Install Buildozer & Dependencies
+      - name: Install Buildozer & All Required System Packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
-          pip install --upgrade buildozer cython==0.29.36 virtualenv
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk python3-pip \
+            autoconf automake libtool libltdl-dev pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
+            cmake libffi-dev libssl-dev build-essential ccache
+          pip install --upgrade pip wheel setuptools
+          pip install buildozer==1.5.0 cython==0.29.33
 
-      - name: Build Android APK
+      - name: Prepare buildozer.spec & Build APK
         run: |
-          if [ ! -f main.py ]; then echo "main.py file missing hai!"; exit 1; fi
-          if [ ! -f buildozer.spec ]; then
-            buildozer init
-            sed -i 's/title = My Application/title = WiFi Guard/' buildozer.spec
-            sed -i 's/package.name = myapp/package.name = wifiguard/' buildozer.spec
-            sed -i 's/requirements = python3,kivy/requirements = python3,kivy/' buildozer.spec
-            sed -i 's/#android.permissions = INTERNET/android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE/' buildozer.spec
-          fi
+          if [ ! -f main.py ]; then echo "main.py missing hai!"; exit 1; fi
+          rm -f buildozer.spec
+          buildozer init
+          sed -i 's/title = My Application/title = WiFi Guard/' buildozer.spec
+          sed -i 's/package.name = myapp/package.name = wifiguard/' buildozer.spec
+          sed -i 's/package.domain = org.test/package.domain = org.wifiguard/' buildozer.spec
+          sed -i 's/requirements = python3,kivy/requirements = python3,kivy==2.2.1/' buildozer.spec
+          sed -i 's/#android.permissions = INTERNET/android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE/' buildozer.spec
+          sed -i 's/#android.accept_sdk_license = False/android.accept_sdk_license = True/' buildozer.spec
+          sed -i 's/#android.archs = arm64-v8a, armeabi-v7a/android.archs = arm64-v8a/' buildozer.spec
           yes | buildozer -v android debug
 
       - name: Upload Android APK
