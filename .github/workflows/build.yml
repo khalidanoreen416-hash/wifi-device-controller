@@ -1,4 +1,4 @@
-name: Build PC (32/64-bit) & Android APK
+name: Build Android APK
 
 on:
   push:
@@ -6,36 +6,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-windows:
-    name: Build Windows (${{ matrix.arch }})
-    strategy:
-      matrix:
-        arch: ['x64', 'x86']
-    runs-on: windows-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Python (${{ matrix.arch }})
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          architecture: ${{ matrix.arch }}
-
-      - name: Build Windows EXE
-        shell: pwsh
-        run: |
-          pip install scapy pyinstaller
-          if (-not (Test-Path "wifi_guard.py")) { Write-Error "wifi_guard.py missing hai!"; exit 1 }
-          if (-not (Test-Path "net_scanner.py")) { Write-Error "net_scanner.py missing hai!"; exit 1 }
-          pyinstaller --onefile --windowed --uac-admin --paths . --hidden-import=net_scanner --add-data "net_scanner.py;." --name "WiFiGuard_${{ matrix.arch }}" wifi_guard.py
-
-      - name: Upload Windows EXE (${{ matrix.arch }})
-        uses: actions/upload-artifact@v4
-        with:
-          name: WiFiGuard-Windows-${{ matrix.arch }}
-          path: dist/WiFiGuard_${{ matrix.arch }}.exe
-
   build-android:
     name: Build Android APK
     runs-on: ubuntu-22.04
@@ -43,38 +13,40 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Python 3.10 & Java 11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-
-      - name: Install Buildozer & System Packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip openjdk-11-jdk python3-pip \
-            autoconf automake libtool libltdl-dev pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
-            cmake libffi-dev libssl-dev build-essential ccache
-          pip install --upgrade pip wheel setuptools
-          pip install buildozer==1.5.0 cython==0.29.33
-
-      - name: Build Android APK
+      - name: Prepare buildozer.spec
         run: |
           if [ ! -f main.py ]; then echo "main.py missing hai!"; exit 1; fi
-          rm -f buildozer.spec
-          buildozer init
-          sed -i 's/title = My Application/title = WiFi Guard/' buildozer.spec
-          sed -i 's/package.name = myapp/package.name = wifiguard/' buildozer.spec
-          sed -i 's/package.domain = org.test/package.domain = org.wifiguard/' buildozer.spec
-          sed -i 's/requirements = python3,kivy/requirements = python3,kivy==2.2.1/' buildozer.spec
-          sed -i 's/.*android.permissions =.*/android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE/' buildozer.spec
-          sed -i 's/.*android.accept_sdk_license =.*/android.accept_sdk_license = True/' buildozer.spec
-          sed -i 's/.*android.archs =.*/android.archs = arm64-v8a/' buildozer.spec
-          yes | buildozer android debug > build.log 2>&1 || (tail -n 60 build.log && exit 1)
+          cat << 'EOF' > buildozer.spec
+          [app]
+          title = WiFi Guard
+          package.name = wifiguard
+          package.domain = org.wifiguard
+          source.dir = .
+          source.include_exts = py,png,jpg,kv,atlas
+          version = 1.0
+          requirements = python3,kivy==2.2.1
+          orientation = portrait
+          fullscreen = 0
+          android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE
+          android.api = 33
+          android.minapi = 21
+          android.ndk = 25b
+          android.accept_sdk_license = True
+          android.archs = arm64-v8a
+          [buildozer]
+          log_level = 2
+          warn_on_root = 0
+          EOF
+
+      - name: Build APK with Official Buildozer Action
+        uses: ArtemSBulgakov/buildozer-action@v1
+        id: buildozer
+        with:
+          buildozer_version: stable
+          command: buildozer android debug
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: WiFiGuard-Android-APK
-          path: bin/*.apk
+          path: ${{ steps.buildozer.outputs.filename }}
