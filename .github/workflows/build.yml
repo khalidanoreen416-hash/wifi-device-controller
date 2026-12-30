@@ -16,7 +16,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Update Buildozer & Build APK
+      - name: Pre-install Android Build-Tools 34.0.0 & Build APK
         run: |
           if [ ! -f main.py ]; then echo "main.py missing hai!"; exit 1; fi
           pip install --upgrade buildozer
@@ -35,13 +35,17 @@ jobs:
           android.api = 33
           android.minapi = 21
           android.ndk = 25b
-          android.build_tools = 34.0.0
           android.accept_sdk_license = True
           android.archs = arm64-v8a
           [buildozer]
           log_level = 2
           warn_on_root = 0
           EOF
+          mkdir -p /github/home/.buildozer/android/platform
+          buildozer android update || true
+          SDK_MGR="/github/home/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"
+          [ ! -f "$SDK_MGR" ] && SDK_MGR="/github/home/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager"
+          yes | "$SDK_MGR" --sdk_root=/github/home/.buildozer/android/platform/android-sdk "build-tools;34.0.0" "platforms;android-33"
           yes | buildozer android debug
 
       - name: Upload Android APK
