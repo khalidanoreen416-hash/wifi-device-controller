@@ -16,9 +16,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Prepare buildozer.spec & Build APK
+      - name: Update Buildozer & Build APK
         run: |
           if [ ! -f main.py ]; then echo "main.py missing hai!"; exit 1; fi
+          pip install --upgrade buildozer
           cat << 'EOF' > buildozer.spec
           [app]
           title = WiFi Guard
@@ -34,6 +35,7 @@ jobs:
           android.api = 33
           android.minapi = 21
           android.ndk = 25b
+          android.build_tools = 34.0.0
           android.accept_sdk_license = True
           android.archs = arm64-v8a
           [buildozer]
