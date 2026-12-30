@@ -1,0 +1,72 @@
+name: Build PC (32/64-bit) & Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows (${{ matrix.arch }})
+    strategy:
+      matrix:
+        arch: ['x64', 'x86']
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python (${{ matrix.arch }})
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: ${{ matrix.arch }}
+
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          pip install scapy pyinstaller
+          if (-not (Test-Path "wifi_guard.py")) { Write-Error "wifi_guard.py file missing hai!"; exit 1 }
+          pyinstaller --onefile --windowed --uac-admin --name "WiFiGuard_${{ matrix.arch }}" wifi_guard.py
+
+      - name: Upload Windows EXE (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiGuard-Windows-${{ matrix.arch }}
+          path: dist/WiFiGuard_${{ matrix.arch }}.exe
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Buildozer & Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+          pip install --upgrade buildozer cython==0.29.36 virtualenv
+
+      - name: Build Android APK
+        run: |
+          if [ ! -f main.py ]; then echo "main.py file missing hai!"; exit 1; fi
+          if [ ! -f buildozer.spec ]; then
+            buildozer init
+            sed -i 's/title = My Application/title = WiFi Guard/' buildozer.spec
+            sed -i 's/package.name = myapp/package.name = wifiguard/' buildozer.spec
+            sed -i 's/requirements = python3,kivy/requirements = python3,kivy/' buildozer.spec
+            sed -i 's/#android.permissions = INTERNET/android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE/' buildozer.spec
+          fi
+          yes | buildozer -v android debug
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiGuard-Android-APK
+          path: bin/*.apk
