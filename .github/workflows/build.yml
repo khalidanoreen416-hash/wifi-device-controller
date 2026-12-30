@@ -32,7 +32,7 @@ jobs:
       - name: Install Flet & Build APK
         run: |
           pip install "flet[all]==0.25.2"
-          flet build apk --project "WiFiGuard" --product "WiFi Guard" --org "com.wifiguard" --permissions android.permission.INTERNET android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_WIFI_STATE
+          flet build apk --project "WiFiGuard" --product "WiFi Guard" --org "com.wifiguard" --android-permissions android.permission.INTERNET android.permission.ACCESS_NETWORK_STATE android.permission.ACCESS_WIFI_STATE
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
