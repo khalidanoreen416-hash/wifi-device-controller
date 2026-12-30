@@ -27,8 +27,8 @@ jobs:
         run: |
           pip install scapy pyinstaller
           if (-not (Test-Path "wifi_guard.py")) { Write-Error "wifi_guard.py missing hai!"; exit 1 }
-          $extra = if (Test-Path "net_scanner.py") { @("--paths", ".", "--hidden-import=net_scanner") } else { @() }
-          pyinstaller --onefile --windowed --uac-admin @extra --name "WiFiGuard_${{ matrix.arch }}" wifi_guard.py
+          if (-not (Test-Path "net_scanner.py")) { Write-Error "net_scanner.py missing hai!"; exit 1 }
+          pyinstaller --onefile --windowed --uac-admin --paths . --hidden-import=net_scanner --add-data "net_scanner.py;." --name "WiFiGuard_${{ matrix.arch }}" wifi_guard.py
 
       - name: Upload Windows EXE (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Install Buildozer & All Required System Packages
+      - name: Install Buildozer & System Packages
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -59,7 +59,7 @@ jobs:
           pip install --upgrade pip wheel setuptools
           pip install buildozer==1.5.0 cython==0.29.33
 
-      - name: Prepare buildozer.spec & Build APK
+      - name: Build Android APK
         run: |
           if [ ! -f main.py ]; then echo "main.py missing hai!"; exit 1; fi
           rm -f buildozer.spec
